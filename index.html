@@ -102,7 +102,7 @@ select.match-select:focus{border-color:var(--red)}
 .ch-tab-note{font-size:13px;color:var(--muted);font-style:italic;margin-bottom:16px;padding:10px 14px;background:var(--bg);border-radius:8px}
 
 /* PART NAV */
-.part-nav{display:flex;justify-content:space-between;align-items:center;margin-top:24px;gap:12px}
+.part-nav{display:flex;justify-content:space-between;align-items:center;margin-top:24px;gap:12px;flex-wrap:wrap}
 .btn-prev,.btn-next{display:inline-flex;align-items:center;gap:8px;padding:11px 24px;border-radius:50px;font-family:var(--font);font-size:14px;font-weight:700;cursor:pointer;border:none;transition:all .15s}
 .btn-prev{background:#fff;color:var(--text);border:1px solid var(--border)}
 .btn-prev:hover{border-color:var(--red);color:var(--red)}
@@ -119,9 +119,20 @@ select.match-select:focus{border-color:var(--red)}
 .review-q{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px}
 .review-a{font-size:14px;color:var(--text);line-height:1.6;white-space:pre-wrap;min-height:20px}
 
+.print-instructions{
+  background:#f0fdf4;border:1px solid #86efac;border-radius:10px;
+  padding:14px 18px;margin-bottom:20px;font-size:14px;color:#166534;line-height:1.65;
+}
+.print-instructions strong{color:#15803d}
+
 @media print{
-  .progress-nav,.part-nav,.nav-step{display:none}
-  .part-section{display:block!important}
+  .progress-nav,.part-nav,.nav-step,.channel-tabs-nav,.ch-tab-note,.print-instructions{display:none!important}
+  /* Only the Review & Download page prints. buildReview() is guaranteed to
+     have run (see beforeprint listener below), so every answer — however
+     long — is already sitting in a plain, non-scrolling .review-a div that
+     wraps and expands fully instead of being clipped like a raw textarea. */
+  .part-section{display:none!important}
+  #part5{display:block!important}
   .review-section{break-inside:avoid}
   body{background:#fff}
 }
@@ -557,19 +568,14 @@ select.match-select:focus{border-color:var(--red)}
     <span class="part-progress-pct">✓</span>
   </div>
   <div class="prompts-wrap">
-    <div style="background:#F5F5F5;border-radius:10px;padding:16px 20px;margin-bottom:20px;border-left:3px solid #C1272D;">
-      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#C1272D;margin-bottom:8px;">How to Submit</div>
-      <p style="font-size:14px;color:#333;line-height:1.65;margin-bottom:8px;"><strong>Step 1:</strong> Review your answers below. Navigate back through sections using the buttons above to make any edits.</p>
-      <p style="font-size:14px;color:#333;line-height:1.65;margin-bottom:8px;"><strong>Step 2:</strong> Click <strong>Save as PDF</strong> below. When your browser print dialog opens, set the destination to <strong>Save as PDF</strong> and save the file to your computer.</p>
-      <p style="font-size:14px;color:#333;line-height:1.65;"><strong>Step 3:</strong> Upload and submit your proficiency worksheet using <a href="https://app.smartsheet.com/b/form/4c5f386bf6674cb59949bd916a95c497" target="_blank" rel="noopener noreferrer">this form</a>. Results will be shared within 5 business days.</p>
+    <div class="print-instructions">
+      <strong>To save your completed worksheet as PDF:</strong> Click the <strong>Save as PDF</strong> button below, or press <strong>Ctrl+P</strong> (Windows) / <strong>Cmd+P</strong> (Mac) and select <strong>Save as PDF</strong> as the destination. All responses on this page will be captured. Then upload and submit your proficiency worksheet using <a href="https://app.smartsheet.com/b/form/4c5f386bf6674cb59949bd916a95c497" target="_blank" rel="noopener noreferrer">this form</a>. Results will be shared within 5 business days.
     </div>
     <div id="review-output"></div>
   </div>
   <div class="part-nav">
     <button class="btn-prev" onclick="showPart(4)">← Previous</button>
-    <div style="background:#F5F5F5;border:1px solid #e5e7eb;border-radius:8px;padding:12px 18px;font-family:'Inter',sans-serif;font-size:14px;color:#444444;line-height:1.6">
-  💡 <strong style="color:#222222">To save your worksheet:</strong> Press <strong style="color:#222222">Ctrl+P</strong> (Windows) or <strong style="color:#222222">Cmd+P</strong> (Mac) — then select <strong style="color:#222222">Save as PDF</strong> from the print dialog.
-</div>
+    <button class="btn-download" id="save-pdf-btn" type="button">📥 Save as PDF</button>
   </div>
 </div>
 
@@ -601,6 +607,13 @@ function switchP4Tab(ch){
   document.getElementById('p4tab-'+ch).classList.add('active-'+ch);
 }
 
+// ── BUILD REVIEW ──
+// This produces plain, non-scrolling text blocks for every field. Because
+// these are ordinary divs (not height-limited inputs), the full text always
+// renders when printed, regardless of length. It's called whenever the
+// learner opens the Review page AND automatically right before printing
+// (see the beforeprint listener below), so printing works correctly no
+// matter which part the learner is currently viewing.
 function buildReview(){
   var html='';
   var name=v('f-name')||'—';
@@ -658,10 +671,25 @@ function buildReview(){
   document.getElementById('review-output').innerHTML=html;
 }
 
-function ri(q,a){return '<div class="review-item"><div class="review-q">'+q+'</div><div class="review-a">'+(a||'<em style="color:#aaa">No answer entered</em>')+'</div></div>';}
+function ri(q,a){return '<div class="review-item"><div class="review-q">'+esc(q)+'</div><div class="review-a">'+(a?esc(a):'<em style="color:#aaa">No answer entered</em>')+'</div></div>';}
 function v(id){var el=document.getElementById(id);return el?el.value.trim():'';}
 function vsel(id){var el=document.getElementById(id);if(!el)return'';return el.options[el.selectedIndex]?el.options[el.selectedIndex].text:'';}
 function ta(id){var el=document.getElementById(id);return el?el.value.trim():'';}
+function esc(s){
+  var d=document.createElement('div');
+  d.textContent=s;
+  return d.innerHTML.replace(/\n/g,'<br>');
+}
+
+// ── PRINT CAPTURE ──
+// Guarantees the review page is always freshly built before a PDF is
+// produced, no matter which part the learner is on and no matter whether
+// they used the button or Ctrl/Cmd+P.
+window.addEventListener('beforeprint', buildReview);
+document.getElementById('save-pdf-btn').addEventListener('click', function(){
+  buildReview();
+  window.print();
+});
 </script>
 </body>
 </html>
